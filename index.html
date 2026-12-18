@@ -34,6 +34,8 @@
   .radios label{display:flex;gap:8px;align-items:center;font-weight:400;margin:6px 0}
   button{margin-top:22px;width:100%;font:inherit;font-size:17px;font-weight:600;padding:14px;border:0;border-radius:14px;background:var(--blue);color:#fff;cursor:pointer}
   button[disabled]{opacity:.6}
+  .early{margin-top:26px;padding:16px;border:1px solid var(--line);border-radius:14px}
+  .early input[type=email]{margin-bottom:6px}
   .ok{display:none;text-align:center;padding:30px 10px}
   .ok h3{font-size:22px;margin:0 0 6px}
   footer{margin-top:48px;color:var(--sub);font-size:13px}
@@ -68,12 +70,11 @@
 
   <form id="wl" novalidate>
     <div id="fields">
-      <label for="email">Email</label>
-      <input type="email" id="email" name="email" required placeholder="you@example.com" autocomplete="email">
+      <h2 style="margin-top:0">Quick questions <span class="note" style="font-weight:400">(30 seconds, no email needed)</span></h2>
 
       <label>Do you have a Mac?</label>
       <div class="radios">
-        <label><input type="radio" name="mac" value="yes" required> Yes</label>
+        <label><input type="radio" name="mac" value="yes"> Yes</label>
         <label><input type="radio" name="mac" value="no"> No</label>
         <label><input type="radio" name="mac" value="not sure"> Not sure</label>
       </div>
@@ -89,22 +90,27 @@
 
       <label>Would you pay $10/month for this, given ChatGPT and Siri can help with replies for free?</label>
       <div class="radios">
-        <label><input type="radio" name="pay" value="yes" required> Yes</label>
+        <label><input type="radio" name="pay" value="yes"> Yes</label>
         <label><input type="radio" name="pay" value="maybe"> Maybe, depends how good it is</label>
         <label><input type="radio" name="pay" value="no"> No</label>
       </div>
 
-      <label for="why">Who would you use it with, and why? <span class="note">(optional)</span></label>
-      <textarea id="why" name="why" placeholder="e.g. group chats I fall behind on, clients, family"></textarea>
+      <label for="why">Honest reaction? Useful, creepy, not for you? <span class="note">(optional)</span></label>
+      <textarea id="why" name="why" placeholder="One line is plenty"></textarea>
 
-      <label class="radios" style="font-weight:400"><input type="checkbox" name="call" value="yes"> I'm open to a 15-minute call about it</label>
+      <div class="early">
+        <label for="email" style="margin-top:0">Want early access? <span class="note" style="font-weight:400">(optional)</span></label>
+        <p class="note" style="margin:0 0 10px">Skip this and your answers are still anonymous. Add an email only if you want us to write when the beta opens.</p>
+        <input type="email" id="email" name="email" placeholder="you@example.com" autocomplete="email">
+        <label class="radios" style="font-weight:400"><input type="checkbox" name="call" value="yes"> I'm also open to a 15-minute call</label>
+      </div>
 
       <input type="hidden" name="variant" id="variant">
       <input type="hidden" name="source" id="source">
-      <button type="submit" id="go">Join the waitlist</button>
-      <p class="note" style="text-align:center;margin-bottom:0">We'll only email you about Relay. No spam, no sharing.</p>
+      <button type="submit" id="go">Send my answers</button>
+      <p class="note" style="text-align:center;margin-bottom:0" id="fine">Anonymous unless you add an email. We only email you about Relay, never share it.</p>
     </div>
-    <div class="ok" id="ok"><h3>You're on the list.</h3><p class="note">Thanks. We'll email you when the beta opens.</p></div>
+    <div class="ok" id="ok"><h3 id="okh">Thanks, that helps.</h3><p class="note" id="okp"></p></div>
   </form>
 
   <footer>Relay is an independent project, not affiliated with Apple. iMessage is a trademark of Apple Inc.</footer>
@@ -136,20 +142,31 @@
     send({ type: "view", variant: v, source: p.get("src") || "direct" }).catch(() => {});
   }
 
+  const emailEl = document.getElementById("email"), goEl = document.getElementById("go");
+  emailEl.addEventListener("input", () => {
+    goEl.textContent = emailEl.value.trim() ? "Send answers and join the waitlist" : "Send my answers";
+  });
   document.getElementById("wl").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = e.target;
-    if (!f.email.value || !f.email.checkValidity()) { f.email.focus(); return; }
-    const btn = document.getElementById("go");
-    btn.disabled = true; btn.textContent = "Joining…";
+    const email = f.email.value.trim();
+    if (email && !f.email.checkValidity()) { f.email.focus(); return; }
     const data = Object.fromEntries(new FormData(f).entries());
-    data.type = "signup";
+    data.email = email;
+    if (!email && !data.mac && !data.now && !data.pay && !(data.why || "").trim()) {
+      document.getElementById("fine").textContent = "Answer at least one question, or add an email to join the waitlist.";
+      return;
+    }
+    goEl.disabled = true; goEl.textContent = "Sending…";
+    data.type = email ? "signup" : "answer";
     try {
       await send(data);
       document.getElementById("fields").style.display = "none";
+      document.getElementById("okh").textContent = email ? "You're on the list." : "Thanks, that helps.";
+      document.getElementById("okp").textContent = email ? "We'll email you when the beta opens." : "Your answers were sent without any contact details.";
       document.getElementById("ok").style.display = "block";
     } catch (err) {
-      btn.disabled = false; btn.textContent = "Try again";
+      goEl.disabled = false; goEl.textContent = "Try again";
     }
   });
 </script>
