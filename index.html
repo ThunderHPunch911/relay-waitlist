@@ -39,6 +39,7 @@
   .ok{display:none;text-align:center;padding:30px 10px}
   .ok h3{font-size:22px;margin:0 0 6px}
   footer{margin-top:48px;color:var(--sub);font-size:13px}
+  footer a{color:inherit}
   @media (prefers-color-scheme:dark){:root{--ink:#f5f5f7;--sub:#a1a1a6;--line:#38383a;--bg:#000;--card:#1c1c1e}.in{background:#3a3a3c}input[type=email],select,textarea{background:#2c2c2e}}
 </style>
 </head>
@@ -46,22 +47,29 @@
 <main>
   <div class="brand">Relay · for Mac</div>
   <h1 id="headline">Never leave a text on read again.</h1>
-  <p class="lede" id="lede">Relay drafts iMessage replies that sound like you, sends the everyday ones, and asks you first about anything sensitive.</p>
+  <p class="lede" id="lede">Relay drafts iMessage replies that sound like you. You tap to send each one, and anything serious waits for you with a note on why.</p>
 
   <div class="demo" aria-label="Example conversation">
     <div class="bubble in">are you still coming saturday?</div>
     <div class="bubble out">yeah should be there around 7, want me to bring anything</div>
-    <div class="tag">Drafted by Relay in your style · sent</div>
+    <div class="tag">Drafted by Relay in your style · you tapped Approve</div>
     <div class="bubble in">can we talk later? kind of a big thing</div>
-    <div class="tag">Sensitive: Relay waits for you</div>
+    <div class="tag">Sounds serious: held for you, nothing sent</div>
   </div>
 
   <h2>How it works</h2>
   <ul class="points">
-    <li><b>Learns how you text</b><span>Reads your past messages on your Mac to pick up your tone, slang and emoji habits.</span></li>
+    <li><b>Learns how you text</b><span>Reads your past messages with the people you choose to pick up your tone, slang and emoji habits.</span></li>
     <li><b>You choose who</b><span>Only the contacts you turn on. Everyone else is never touched.</span></li>
-    <li><b>Three modes per contact</b><span>Off, Approve (you tap to send) or Auto (sends routine replies, asks you about anything sensitive).</span></li>
-    <li><b>Runs on your Mac</b><span>Works with the Messages app on your Mac. It needs the Mac awake to reply, so a keep-awake option is planned. Drafts are written by an AI model in the cloud.</span></li>
+    <li><b>You approve every reply</b><span>Nothing sends until you tap Approve, edit it, or write your own. Serious texts, and any "wait, is this really you?", always come to you first.</span></li>
+    <li><b>Runs on your Mac</b><span>Works with the Messages app on your Mac. It needs the Mac awake to draft, so a keep-awake option is planned.</span></li>
+  </ul>
+
+  <h2>Your texts and your privacy</h2>
+  <ul class="points">
+    <li><b>Only the contacts you choose</b><span>Relay reads history only for the people you turn on. Everyone else's messages stay on your Mac.</span></li>
+    <li><b>Where your texts go</b><span>To write a draft, recent messages from that one chat are sent to Anthropic's Claude AI. Anthropic doesn't train on them and deletes them within 30 days.</span></li>
+    <li><b>No Relay server</b><span>There is no Relay account and no Relay server. Your history, drafts and settings are stored only on your Mac.</span></li>
   </ul>
 
   <h2>Planned price</h2>
@@ -88,7 +96,7 @@
         <option>Another app</option>
       </select>
 
-      <label>Would you pay $10/month for this, given ChatGPT and Siri can help with replies for free?</label>
+      <label>Would you pay $10/month for this?</label>
       <div class="radios">
         <label><input type="radio" name="pay" value="yes"> Yes</label>
         <label><input type="radio" name="pay" value="maybe"> Maybe, depends how good it is</label>
@@ -113,16 +121,16 @@
     <div class="ok" id="ok"><h3 id="okh">Thanks, that helps.</h3><p class="note" id="okp"></p></div>
   </form>
 
-  <footer>Relay is an independent project, not affiliated with Apple. iMessage is a trademark of Apple Inc.</footer>
+  <footer>Made by one independent developer. Questions: <a href="mailto:hellorelayapp@gmail.com">hellorelayapp@gmail.com</a><br>Relay is not affiliated with Apple. iMessage is a trademark of Apple Inc.</footer>
 </main>
 <script>
   // Paste the Apps Script web-app URL here (see setup/SETUP.md).
   const FORM_ENDPOINT = "https://script.google.com/macros/s/AKfycbzdayLDVOiVbdVuKpJ1o5SxIA0W0Duqh2kOhQ36qdKQPCtrRhPdenG8V2pQ5xWzIxT0fw/exec";
   const copy = {
     a: { h: "Never leave a text on read again.",
-         l: "Relay drafts iMessage replies that sound like you, sends the everyday ones, and asks you first about anything sensitive." },
-    b: { h: "Let AI text for you, in your voice.",
-         l: "Relay learns how you text and answers your iMessages for you. Routine replies go out on their own; anything sensitive waits for you." }
+         l: "Relay drafts iMessage replies that sound like you. You tap to send each one, and anything serious waits for you with a note on why." },
+    b: { h: "Your texts, drafted in your voice.",
+         l: "Relay learns how you text and drafts your iMessage replies. You approve each one, and anything serious waits for you." }
   };
   const p = new URLSearchParams(location.search);
   const v = (p.get("v") || "a").toLowerCase() === "b" ? "b" : "a";
