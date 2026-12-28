@@ -34,8 +34,21 @@
   .radios label{display:flex;gap:8px;align-items:center;font-weight:400;margin:6px 0}
   button{margin-top:22px;width:100%;font:inherit;font-size:17px;font-weight:600;padding:14px;border:0;border-radius:14px;background:var(--blue);color:#fff;cursor:pointer}
   button[disabled]{opacity:.6}
-  .early{margin-top:26px;padding:16px;border:1px solid var(--line);border-radius:14px}
-  .early input[type=email]{margin-bottom:6px}
+  .join{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px;margin:0 0 10px}
+  .join h2{margin:0 0 4px;font-size:22px}
+  .join .row{display:flex;gap:10px;margin-top:14px}
+  .join .row input{flex:1;min-width:0}
+  .join .row button{margin-top:0;width:auto;padding:11px 20px;white-space:nowrap}
+  .join .err{color:#d70015;font-size:14px;margin:8px 0 0;display:none}
+  .join .alt{margin:12px 0 0}
+  .join .alt a{color:var(--blue)}
+  .join form{border:0;padding:0;margin:18px 0 0;background:none;border-radius:0}
+  .joined-only{display:none}
+  .is-joined .joined-only{display:block}
+  .is-joined .anon-only{display:none}
+  .skip{background:none;color:var(--sub);font-weight:400;font-size:15px;margin-top:8px;padding:8px}
+  .demo + .join{margin-top:-14px}
+  @media (max-width:480px){main{padding-top:30px}.lede{margin-bottom:22px}.demo{padding:16px;margin-bottom:30px}.join .row{flex-direction:column}.join .row button{width:100%;padding:14px}}
   .ok{display:none;text-align:center;padding:30px 10px}
   .ok h3{font-size:22px;margin:0 0 6px}
   footer{margin-top:48px;color:var(--sub);font-size:13px}
@@ -56,6 +69,23 @@
     <div class="bubble in">can we talk later? kind of a big thing</div>
     <div class="tag">Sounds serious: held for you, nothing sent</div>
   </div>
+
+  <section class="join" id="join" aria-labelledby="joinh">
+    <div id="joinStep">
+      <h2 id="joinh">Join the waitlist</h2>
+      <p class="note" style="margin:0">Free. We'll email you when the beta opens, and never share your address.</p>
+      <div class="row">
+        <input type="email" id="joinEmail" placeholder="you@example.com" autocomplete="email" aria-label="Your email" required>
+        <button type="button" id="joinGo">Join the waitlist</button>
+      </div>
+      <p class="err" id="joinErr" role="alert">That email doesn't look right. Check it and try again.</p>
+      <p class="note alt" id="joinAlt">Not ready to join? <a href="#wl">Answer 3 quick questions anonymously</a>.</p>
+    </div>
+    <div id="joinedMsg" style="display:none">
+      <h2 tabindex="-1" id="joinedH">You're on the list.</h2>
+      <p class="note" style="margin:0" id="joinedP">Three quick questions would help a lot. All optional.</p>
+    </div>
+  </section>
 
   <h2>How it works</h2>
   <ul class="points">
@@ -78,7 +108,7 @@
 
   <form id="wl" novalidate>
     <div id="fields">
-      <h2 style="margin-top:0">Quick questions <span class="note" style="font-weight:400">(30 seconds, no email needed)</span></h2>
+      <h2 style="margin-top:0" class="anon-only">Quick questions <span class="note" style="font-weight:400">(30 seconds, no email needed)</span></h2>
 
       <label>Do you have a Mac?</label>
       <div class="radios">
@@ -106,17 +136,15 @@
       <label for="why">Honest reaction? Useful, creepy, not for you? <span class="note">(optional)</span></label>
       <textarea id="why" name="why" placeholder="One line is plenty"></textarea>
 
-      <div class="early">
-        <label for="email" style="margin-top:0">Want early access? <span class="note" style="font-weight:400">(optional)</span></label>
-        <p class="note" style="margin:0 0 10px">Skip this and your answers are still anonymous. Add an email only if you want us to write when the beta opens.</p>
-        <input type="email" id="email" name="email" placeholder="you@example.com" autocomplete="email">
-        <label class="radios" style="font-weight:400"><input type="checkbox" name="call" value="yes"> I'm also open to a 15-minute call</label>
+      <div class="joined-only">
+        <label class="radios" style="font-weight:400;margin-top:16px"><input type="checkbox" name="call" value="yes"> I'm also open to a 15-minute call</label>
       </div>
 
       <input type="hidden" name="variant" id="variant">
       <input type="hidden" name="source" id="source">
       <button type="submit" id="go">Send my answers</button>
-      <p class="note" style="text-align:center;margin-bottom:0" id="fine">Anonymous unless you add an email. We only email you about Relay, never share it.</p>
+      <button type="button" class="skip joined-only" id="skip">Skip, just keep my spot</button>
+      <p class="note" style="text-align:center;margin-bottom:0" id="fine"><span class="anon-only">Anonymous: no contact details are sent.</span><span class="joined-only">Saved with your waitlist spot.</span></p>
     </div>
     <div class="ok" id="ok"><h3 id="okh">Thanks, that helps.</h3><p class="note" id="okp"></p></div>
   </form>
@@ -150,32 +178,84 @@
     send({ type: "view", variant: v, source: p.get("src") || "direct" }).catch(() => {});
   }
 
-  const emailEl = document.getElementById("email"), goEl = document.getElementById("go");
-  emailEl.addEventListener("input", () => {
-    goEl.textContent = emailEl.value.trim() ? "Send answers and join the waitlist" : "Send my answers";
+  // Flow: email first (right under the demo), then the optional questions.
+  // A joined visitor still produces exactly ONE "signup" row, as before: it is sent when they
+  // send or skip the questions, or as soon as they leave or hide the page, whichever comes first.
+  // Visitors who never join can still answer anonymously at the bottom ("answer" row, no email).
+  const $ = (id) => document.getElementById(id);
+  const formEl = $("wl"), goEl = $("go"), joinEmail = $("joinEmail");
+  let joinedEmail = "", signupSent = false;
+
+  function collect() {
+    const data = Object.fromEntries(new FormData(formEl).entries());
+    data.email = joinedEmail;
+    return data;
+  }
+  function sendSignup(keepalive) {
+    if (signupSent || !joinedEmail) return Promise.resolve();
+    signupSent = true;
+    const data = collect(); data.type = "signup";
+    if (keepalive && FORM_ENDPOINT) {
+      return fetch(FORM_ENDPOINT, { method: "POST", mode: "no-cors", keepalive: true, headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(data) }).catch(() => {});
+    }
+    return send(data);
+  }
+  // Don't lose a signup if they close the tab or switch apps before finishing the questions.
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") sendSignup(true); });
+  window.addEventListener("pagehide", () => sendSignup(true));
+
+  function showDone(h, msg) {
+    $("fields").style.display = "none";
+    $("okh").textContent = h; $("okp").textContent = msg;
+    $("ok").style.display = "block";
+  }
+
+  function join() {
+    const email = joinEmail.value.trim();
+    if (!email || !joinEmail.checkValidity()) { $("joinErr").style.display = "block"; joinEmail.focus(); return; }
+    $("joinErr").style.display = "none";
+    joinedEmail = email;
+    $("joinStep").style.display = "none";
+    $("joinedMsg").style.display = "block";
+    // Bring the questions up into the join card, right where they are.
+    document.body.classList.add("is-joined");
+    $("join").appendChild(formEl);
+    goEl.textContent = "Send answers";
+    $("joinedH").focus({ preventScroll: true });
+  }
+  $("joinGo").addEventListener("click", join);
+  joinEmail.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); join(); } });
+  joinEmail.addEventListener("input", () => { $("joinErr").style.display = "none"; });
+
+  $("skip").addEventListener("click", async () => {
+    $("skip").disabled = true;
+    await sendSignup(false).catch(() => {});
+    $("joinedP").textContent = "We'll email you when the beta opens.";
+    formEl.style.display = "none";
   });
-  document.getElementById("wl").addEventListener("submit", async (e) => {
+
+  formEl.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const f = e.target;
-    const email = f.email.value.trim();
-    if (email && !f.email.checkValidity()) { f.email.focus(); return; }
-    const data = Object.fromEntries(new FormData(f).entries());
-    data.email = email;
-    if (!email && !data.mac && !data.now && !data.pay && !(data.why || "").trim()) {
-      document.getElementById("fine").textContent = "Answer at least one question, or add an email to join the waitlist.";
+    const data = collect();
+    if (joinedEmail) {
+      goEl.disabled = true; goEl.textContent = "Sending…";
+      try {
+        await sendSignup(false);
+        $("joinedP").textContent = "Thanks, that helps. Your answers are saved with your spot, and we'll email you when the beta opens.";
+        formEl.style.display = "none";
+      } catch (err) { signupSent = false; goEl.disabled = false; goEl.textContent = "Try again"; }
+      return;
+    }
+    if (!data.mac && !data.now && !data.pay && !(data.why || "").trim()) {
+      $("fine").textContent = "Answer at least one question first, or join the waitlist above.";
       return;
     }
     goEl.disabled = true; goEl.textContent = "Sending…";
-    data.type = email ? "signup" : "answer";
+    data.type = "answer"; data.email = ""; delete data.call;
     try {
       await send(data);
-      document.getElementById("fields").style.display = "none";
-      document.getElementById("okh").textContent = email ? "You're on the list." : "Thanks, that helps.";
-      document.getElementById("okp").textContent = email ? "We'll email you when the beta opens." : "Your answers were sent without any contact details.";
-      document.getElementById("ok").style.display = "block";
-    } catch (err) {
-      goEl.disabled = false; goEl.textContent = "Try again";
-    }
+      showDone("Thanks, that helps.", "Your answers were sent without any contact details.");
+    } catch (err) { goEl.disabled = false; goEl.textContent = "Try again"; }
   });
 </script>
 </body>
