@@ -172,10 +172,33 @@
     if (!FORM_ENDPOINT) { console.log("No endpoint set", payload); return Promise.resolve(); }
     return fetch(FORM_ENDPOINT, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) });
   }
+  // Coarse device class only (mac / phone / tablet / other); the user-agent string itself is never sent.
+  function deviceClass() {
+    const ua = navigator.userAgent || "";
+    const touch = (navigator.maxTouchPoints || 0) > 1;
+    if (/iPad|Tablet/i.test(ua) || (/Macintosh/.test(ua) && touch)) return "tablet"; // iPadOS reports as a Mac
+    if (/iPhone|iPod/i.test(ua) || (/Android/i.test(ua) && /Mobile/i.test(ua))) return "phone";
+    if (/Android/i.test(ua)) return "tablet";
+    if (/Macintosh|Mac OS X/.test(ua)) return "mac";
+    return "other";
+  }
+  const device = deviceClass();
+  // Visits from our own test links (?src=test-...) are sent as "test_*" events, which the sheet
+  // keeps out of the Views counts, so they can never inflate visits or signups.
+  const srcName = p.get("src") || "direct";
+  const isTest = /^test-/i.test(srcName);
+  const evt = (name) => (isTest ? "test_" + name : name);
   // Counts one page load per visit (no cookies, no personal data) for the 500-visitor rule.
   if (!sessionStorage.getItem("relay_viewed")) {
     sessionStorage.setItem("relay_viewed", "1");
-    send({ type: "view", variant: v, source: p.get("src") || "direct" }).catch(() => {});
+    send({ type: evt("view"), variant: v, source: srcName, device: device }).catch(() => {});
+  }
+  // Logs once per page load, the first time someone types in the email box. Never what they typed.
+  let emailStartedSent = false;
+  function logEmailStarted() {
+    if (emailStartedSent) return;
+    emailStartedSent = true;
+    send({ type: evt("email_started"), variant: v, source: srcName, device: device }).catch(() => {});
   }
 
   // Flow: email first (right under the demo), then the optional questions.
@@ -225,7 +248,7 @@
   }
   $("joinGo").addEventListener("click", join);
   joinEmail.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); join(); } });
-  joinEmail.addEventListener("input", () => { $("joinErr").style.display = "none"; });
+  joinEmail.addEventListener("input", () => { $("joinErr").style.display = "none"; if (joinEmail.value) logEmailStarted(); });
 
   $("skip").addEventListener("click", async () => {
     $("skip").disabled = true;
