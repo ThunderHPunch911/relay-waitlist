@@ -46,6 +46,11 @@
   .joined-only{display:none}
   .is-joined .joined-only{display:block}
   .is-joined .anon-only{display:none}
+  .phone-only{display:none}
+  .is-phone .phone-only{display:block}
+  .join .phone-note{margin:12px 0 0}
+  .join button.sendmac{margin-top:10px;background:none;color:var(--blue);border:1px solid var(--line);font-size:16px;font-weight:600;padding:11px}
+  .join .privacy{margin:14px 0 0}
   .skip{background:none;color:var(--sub);font-weight:400;font-size:15px;margin-top:8px;padding:8px}
   .demo + .join{margin-top:-14px}
   @media (max-width:480px){main{padding-top:30px}.lede{margin-bottom:22px}.demo{padding:16px;margin-bottom:30px}.join .row{flex-direction:column}.join .row button{width:100%;padding:14px}}
@@ -79,6 +84,12 @@
         <button type="button" id="joinGo">Join the waitlist</button>
       </div>
       <p class="err" id="joinErr" role="alert">That email doesn't look right. Check it and try again.</p>
+      <p class="note privacy" id="joinPrivacy"><b>Where do your texts go?</b> Relay reads only the chats you turn on. To write a draft, recent messages from that one chat go to Anthropic's Claude. Anthropic doesn't train on them and normally deletes them within 30 days.</p>
+      <div class="phone-only" id="phoneBlock">
+        <p class="note phone-note">On your phone? Relay runs on a Mac, but you can join from here and open the beta email on your Mac later.</p>
+        <button type="button" class="sendmac" id="sendMac">Send this page to my Mac</button>
+        <p class="note" id="sendMsg" role="status" aria-live="polite" style="margin:8px 0 0;text-align:center;min-height:1.5em"></p>
+      </div>
       <p class="note alt" id="joinAlt">Not ready to join? <a href="#wl">Answer 3 quick questions anonymously</a>.</p>
     </div>
     <div id="joinedMsg" style="display:none">
@@ -183,6 +194,7 @@
     return "other";
   }
   const device = deviceClass();
+  if (device === "phone") document.body.classList.add("is-phone");
   // Visits from our own test links (?src=test-...) are sent as "test_*" events, which the sheet
   // keeps out of the Views counts, so they can never inflate visits or signups.
   const srcName = p.get("src") || "direct";
@@ -246,6 +258,25 @@
     goEl.textContent = "Send answers";
     $("joinedH").focus({ preventScroll: true });
   }
+  // Phones only: share this page (tagged) so it can be opened on a Mac. Not logged anywhere.
+  $("sendMac").addEventListener("click", async () => {
+    const u = new URL(location.href);
+    u.hash = "";
+    u.search = "?src=" + (isTest ? "test-phonelink" : "cmo-phonelink-1229");
+    const url = u.toString(), msg = $("sendMsg");
+    msg.textContent = "";
+    if (navigator.share) {
+      try { await navigator.share({ title: "Relay for Mac", url: url }); return; }
+      catch (err) { if (err && err.name === "AbortError") return; /* cancelled: say nothing */ }
+    }
+    try { await navigator.clipboard.writeText(url); msg.textContent = "Link copied"; }
+    catch (err) {
+      const t = document.createElement("textarea"); t.value = url; t.style.position = "fixed"; t.style.opacity = "0";
+      document.body.appendChild(t); t.select();
+      try { document.execCommand("copy"); msg.textContent = "Link copied"; } catch (e2) { msg.textContent = url; }
+      document.body.removeChild(t);
+    }
+  });
   $("joinGo").addEventListener("click", join);
   joinEmail.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); join(); } });
   joinEmail.addEventListener("input", () => { $("joinErr").style.display = "none"; if (joinEmail.value) logEmailStarted(); });
